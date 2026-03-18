@@ -6,6 +6,7 @@ from typing import List
 from utils.mail import conf
 import logging
 from fastapi import Body
+from models.enums import RequestStatus
 
 router = APIRouter(prefix="/inventory", tags=["Clg_Stock"])
 
@@ -46,10 +47,10 @@ async def create_request(request: RequestCreate):
             <h1>Request Created</h1>
             <p><strong>Your Request ID:</strong> {request_model.id}</p>
             <p><strong>Campus Name:</strong> {request_model.campus_name}</p>
-            <p><strong>Status:</strong> Pending</p>
+            <p><strong>Status:</strong> {request_model.status.value}</p>
             <h2>Items</h2>
             <ul>
-                {"".join([f"<li>{item.item_name}: {item.qty}</li>" for item in item_models])}
+                {" ".join([f"<li>{item.item_name}: {item.qty}</li>" for item in item_models])}
             </ul>
         </body>
         </html>
@@ -130,11 +131,11 @@ async def semi_approve_request(request_id : str, ):
     if not request:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND , detail = "Request ID is invalid")
     
-    if request.status != "Pending":
-        raise HTTPException(status_code = status.HTTP_404_NOT_FOUND , detail = "Request has already been '{request.status.value}' and cannot be approved again.")
+    if request.status != RequestStatus.Pending:
+        raise HTTPException(status_code = status.HTTP_404_NOT_FOUND , detail = f"Request has already been '{request.status.value}' and cannot be approved again.")
     
     request.semi_approved =True
-    request.status = "Semi Approved"
+    request.status = RequestStatus.SemiApproved
     await request.save()
     return {"message" : "Request semi-approved", "request_id": str(request.id)}
 
@@ -151,7 +152,7 @@ async def approved_by_mediator(request_id : str , data: MediatorApproval = Body(
     
     request.mediator_approved = True
     request.employee_id= data.employee_id
-    request.status = "Mediator Approved"
+    request.status = RequestStatus.MediatorApproved
 
     await request.save()
 

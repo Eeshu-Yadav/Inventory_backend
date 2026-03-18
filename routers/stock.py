@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi_mail import FastMail, MessageSchema, MessageType
 from utils.mail import *
 from bson import ObjectId
+from models.enums import RequestStatus
 
 router = APIRouter(prefix="/central_stock", tags=["Central_Stock"])
 
@@ -144,7 +145,7 @@ async def final_approve_request(request_id: str, issue: List[ReqIssueBase]):
         
         
 
-        request.status = "Approved"
+        request.status = RequestStatus.Approved
         request.date_of_approval = date.today()
         request.issued = issued_items
         await request.save()
@@ -155,7 +156,7 @@ async def final_approve_request(request_id: str, issue: List[ReqIssueBase]):
         <h1>Request Issued</h1>
         <p><strong>ID:</strong> {request.id}</p>
         <p><strong>Campus:</strong> {request.campus_name}</p>
-        <p><strong>Status:</strong> Approved</p>
+        <p><strong>Status:</strong> {request.status.value}</p>
         <p><strong>Date of Approval:</strong> {request.date_of_approval}</p>
         <p><strong>Employee ID:</strong> {request.employee_id}</p>
         <h2>Items</h2>
@@ -187,7 +188,7 @@ async def final_approve_request(request_id: str, issue: List[ReqIssueBase]):
         request_id=str(request.id),
         campus_name=request.campus_name,
         date_of_request=request.date_of_request,
-        status=request.status,
+        status=request.status.value,
         reason=request.reason,
         items=[{"item_name": i.item_name, "qty": i.qty} for i in request.items],
         issued=[{"item_name": i.item_name, "qty": i.qty, "Item_Type": i.Item_Type} for i in issued_items]
@@ -200,7 +201,7 @@ async def reject_request(request_id: str, reason: str):
         if not request:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
 
-        request.status = "Rejected"
+        request.status = RequestStatus.Rejected
         request.reason = reason
         await request.save()
         
@@ -211,7 +212,7 @@ async def reject_request(request_id: str, reason: str):
             <p>Request ID: {request.id}</p>
             <p>Campus Name: {request.campus_name}</p>
             <p>Date of Request: {request.date_of_request}</p>
-            <p>Status: {"Rejected"}</p>
+            <p>Status: {request.status.value}</p>
             <p>Reason: {reason}</p>
         </body>
         </html>
@@ -231,7 +232,7 @@ async def reject_request(request_id: str, reason: str):
             request_id=str(request.id),
             campus_name=request.campus_name,
             date_of_request=request.date_of_request,
-            status=request.status,
+            status=request.status.value,
             reason=request.reason,
             items=[{"item_name": i.item_name, "qty": i.qty} for i in request.items or []],
             issued=[]
@@ -242,7 +243,7 @@ async def reject_request(request_id: str, reason: str):
 
 @router.get("/all_issued_items", response_model=List[RequestIssueResponse2], tags=["Central_Stock"])
 async def get_issued_items():
-    requests = await Request.find(Request.status == "Approved").to_list()
+    requests = await Request.find(Request.status == RequestStatus.Approved).to_list()
     result = []
     for req in requests:
         full_req = await Request.get(req.id, fetch_links=True)

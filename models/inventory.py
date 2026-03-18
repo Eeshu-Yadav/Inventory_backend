@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, EmailStr, ConfigDict,model_validator
 from datetime import date
 from typing import List, Optional
 from models.stock import ItemTypeEnum
-from models.enums import StatusEnum
+from models.enums import StatusEnum, RequestStatus
 
 
 # ----------- Base Models -----------
@@ -14,7 +14,7 @@ class RequestBase(BaseModel):
 
 class Request(RequestBase, Document):
     date_of_request: date = Field(default_factory=date.today)
-    status: StatusEnum = Field(default=StatusEnum.Pending)
+    status: RequestStatus = Field(default=RequestStatus.PENDING)
     date_of_approval: Optional[date] = None
     semi_approved: bool = False
     mediator_approved: bool = False
@@ -98,4 +98,3 @@ class RequestCreate(BaseModel):
     campus_name: str
     reason: str
     items: List[RequestItemBase]
-
