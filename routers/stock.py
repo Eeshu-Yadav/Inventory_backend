@@ -67,7 +67,8 @@ async def create_stock(stock: StockCreate):
         date_of_order=stock_model.date_of_order,
         date_of_purchase=stock_model.date_of_purchase,
         date_of_adding=stock_model.date_of_adding,
-        items=[{
+        items=[
+            {
             "item_id": str(item.id),
             "item_name": item.item_name,
             "item_type": item.item_type,
@@ -76,7 +77,7 @@ async def create_stock(stock: StockCreate):
         } for item in item_docs]
     )
 
-@router.get("/get_stock_with_items/{gem_id}", response_model=StockResponse, tags=["Central_Stock"])
+@router.get("/get_stock_with_items/{stock_id}", response_model=StockResponse, tags=["Central_Stock"])
 async def get_stock_with_items(stock_id: str):
     stock = await Stock.get(stock_id, fetch_links=True)
     if not stock:
@@ -125,7 +126,7 @@ async def final_approve_request(request_id: str, issue: List[ReqIssueBase]):
                 raise HTTPException(status_code=404, detail=f"No inventory found for item: {item.item_name}")
 
             if item.qty>inventory_item.total_quantity:
-                raise HTTPException(detail=f"Insufficient quantity for item: {item.item_name}")
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Insufficient quantity for item: {item.item_name}")
             
             inventory_item.total_quantity = inventory_item.total_quantity - item.qty
 
