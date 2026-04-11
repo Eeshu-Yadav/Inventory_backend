@@ -16,3 +16,9 @@ class StatusEnum(str, Enum):
     Approved = "Approved"
     Rejected = "Rejected"
 
+class RequestStatus(str, Enum):
+    Pending = "Pending"
+    Approved = "Approved"
+    Rejected = "Rejected"
+    SemiApproved = "Semi Approved"
+    MediatorApproved = "Mediator Approved"
