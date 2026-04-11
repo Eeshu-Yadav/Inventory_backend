@@ -16,29 +16,31 @@ logger = logging.getLogger(__name__)
 # Create Request with Items and send confirmation email
 @router.post("/create_request", response_model=RequestResponse, tags=["Clg_Stock"], description="Warning: If your mail_id is wrong then also your request has been submitted, please don't request again")
 async def create_request(request: RequestCreate):
-    try:
-        request_model = Request(
-            your_mail_id=request.your_mail_id,
-            campus_name=request.campus_name,
-            reason=request.reason
+    # Database insertion and saving logic
+    request_model = Request(
+        your_mail_id=request.your_mail_id,
+        campus_name=request.campus_name,
+        reason=request.reason
+    )
+    await request_model.insert()
+
+    item_models = []
+    for item in request.items:
+        item_model = RequestItem(
+            item_name=item.item_name,
+            qty=item.qty,
+            description=item.description,
+            request=request_model
         )
-        await request_model.insert()
-
-        item_models = []
-        for item in request.items:
-            item_model = RequestItem(
-                item_name=item.item_name,
-                qty=item.qty,
-                description=item.description,
-                request=request_model
-            )
-            await item_model.insert()
-            
-            item_models.append(item_model)
+        await item_model.insert()
         
-        request_model.items = item_models
-        await request_model.save()
+        item_models.append(item_model)
+    
+    request_model.items = item_models
+    await request_model.save()
 
+    # Email sending logic in a separate try/except block
+    try:
         # Email HTML template  
         html = f"""
         <html>
@@ -49,7 +51,7 @@ async def create_request(request: RequestCreate):
             <p><strong>Status:</strong> Pending</p>
             <h2>Items</h2>
             <ul>
-                {"".join([f"<li>{item.item_name}: {item.qty}</li>" for item in item_models])}
+                {" ".join([f"<li>{item.item_name}: {item.qty}</li>" for item in item_models])}
             </ul>
         </body>
         </html>
@@ -66,19 +68,21 @@ async def create_request(request: RequestCreate):
         logger.info("Email sent successfully")
         
     except Exception as e:
-        logger.error(f"Failed to send email: {e}")
-        return JSONResponse(status_code=500, content={"message": "Failed to create request and send email"})
+        logger.error(f"Failed to send email for request ID {request_model.id}: {e}")
+        # Do not re-raise or return 500, allow the function to return success
 
     return RequestResponse(
         id=request_model.id,
         campus_name=request_model.campus_name,
         date_of_request=request_model.date_of_request,
         status=request_model.status,
-        items=[{
-            "item_name": item.item_name,
-            "qty": item.qty,
-            "description" : item.description
-        } for item in item_models]
+        items=[
+            {
+                "item_name": item.item_name,
+                "qty": item.qty,
+                "description" : item.description
+            } for item in item_models
+        ]
     )
 
 
@@ -131,7 +135,7 @@ async def semi_approve_request(request_id : str, ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND , detail = "Request ID is invalid")
     
     if request.status != "Pending":
-        raise HTTPException(status_code = status.HTTP_404_NOT_FOUND , detail = "Request has already been '{request.status.value}' and cannot be approved again.")
+        raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST , detail = f"Request has already been '{request.status.value}' and cannot be approved again.")
     
     request.semi_approved =True
     request.status = "Semi Approved"
@@ -165,5 +169,4 @@ async def approved_by_mediator(request_id : str , data: MediatorApproval = Body(
 
 
 
-    
     
